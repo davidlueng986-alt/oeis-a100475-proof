@@ -1,0 +1,153 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\rev}{\operatorname{rev}_{10}}
+
+\title[No Ultimately Periodic Orbits in OEIS A100475]{Every Positive Orbit of the Prime-Reversal Map (OEIS A100475) Diverges}
+\author{Wan Yiu David Liang}
+\date{December 12, 2026}
+
+\begin{document}
+
+\begin{abstract}
+Let $p_n$ denote the $n$-th prime ($p_1 = 2$) and define the map $F(n) = \rev(p_n)$, where $\rev(m)$ reverses the base-$10$ digits of $m$.
+For any starting integer $x \ge 1$, consider the orbit $a_x(0) = x$, $a_x(t+1) = F(a_x(t))$, which for $x = 1$ yields OEIS sequence~A100475.
+We prove that for every $x \ge 1$, the orbit $a_x$ is eventually strictly increasing and tends to $+\infty$; in particular, no positive orbit is ultimately periodic.
+This refutes the open conjecture \texttt{OeisA100475.conjecture} in \texttt{google-deepmind/formal-conjectures}.
+Our primary proof uses only Chebyshev's elementary upper bound $\theta(x) \le x\log 4$ together with an exact finite verification for $n < 10^4$, and is fully formalized in Lean~4 (\texttt{v4.36.0}, zero \texttt{sorry}).
+We also document an independent C++/Python verification based on Rosser's bound ($n > 60{,}000$) and a $60{,}000$-row acyclic escape certificate.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+For a positive integer $n$, let $p_n$ be the $n$-th prime ($p_1 = 2, p_2 = 3, \dots$) and let $\rev(m)$ denote the integer obtained by reversing the decimal digits of $m$.
+Define $F \colon \mathbb{Z}_{\ge 1} \to \mathbb{Z}_{\ge 1}$ by
+\[
+  F(n) \;=\; \rev(p_n),
+\]
+and for each $x \ge 1$ let $a_x$ be the iterated orbit $a_x(0) = x$, $a_x(t+1) = F(a_x(t))$.
+Starting from $x = 1$ gives OEIS sequence~A100475~\cite{OEIS-A100475}:
+\[
+  1,\; 2,\; 3,\; 5,\; 11,\; 13,\; 14,\; 34,\; 931,\; \dots
+\]
+The question whether there exists a starting value $x > 1$ whose orbit $a_x$ is ultimately periodic was recorded as \texttt{OeisA100475.conjecture} in \texttt{google-deepmind/formal-conjectures}~\cite{FormalConjectures}.
+We resolve this question negatively for all positive starting values.
+
+\begin{theorem}\label{thm:main}
+For every integer $x \ge 1$, the orbit $a_x$ is eventually strictly increasing and satisfies $\lim_{t \to \infty} a_x(t) = +\infty$.
+In particular, no orbit $a_x$ ($x \ge 1$) is ultimately periodic.
+\end{theorem}
+
+The key observation is that a prime never ends in the decimal digit~$0$, so decimal reversal preserves its digit count.
+Whenever $p_n$ has strictly more decimal digits than $n$, we immediately obtain $F(n) = \rev(p_n) > n$.
+In Section~\ref{sec:chebyshev}, we establish $\pi(10^d) < 10^{d-1}$ for all $d \ge 5$ using only Chebyshev's elementary bound $\theta(x) \le x\log 4$ and exact prime counts at $10^5, 10^6, 10^7$, which implies $F(n) > n$ for all $n \ge 10^4$.
+In Section~\ref{sec:finite}, we verify that every starting value $1 \le x < 10^4$ escapes into $[10^4, \infty)$ within $10$ steps.
+Section~\ref{sec:verification} summarizes both the Lean~4 formalization (which follows this Chebyshev + $10^4$ proof) and an independent C++/Python verification using Rosser's bound with a $60{,}000$-row certificate.
+
+\section{Digit Preservation and Chebyshev's Bound}\label{sec:chebyshev}
+
+\begin{lemma}[Digit-count preservation]\label{lem:rev}
+Let $m \ge 1$ and $e \ge 0$ be integers. If $10 \nmid m$ and $m \ge 10^e$, then $\rev(m) \ge 10^e$.
+In particular, since no prime is divisible by $10$, $p_n \ge 10^d$ implies $F(n) = \rev(p_n) \ge 10^d$.
+\end{lemma}
+
+\begin{proof}
+Write $m = \sum_{j=0}^{k} c_j 10^j$ with digits $c_j \in \{0,\dots,9\}$, $c_k \neq 0$, and $k \ge e$.
+Since $10 \nmid m$, we have $c_0 \ge 1$, so the leading term of $\rev(m) = \sum_{j=0}^{k} c_{k-j} 10^j$ is $c_0 10^k \ge 10^k \ge 10^e$.
+\end{proof}
+
+\begin{lemma}[Prime counting at powers of $10$]\label{lem:pi}
+For every integer $d \ge 5$, the prime-counting function satisfies $\pi(10^d) < 10^{d-1}$.
+\end{lemma}
+
+\begin{proof}
+For $d \in \{5, 6, 7\}$, exact enumeration yields
+\[
+  \pi(10^5) = 9{,}592 < 10^4, \qquad
+  \pi(10^6) = 78{,}498 < 10^5, \qquad
+  \pi(10^7) = 664{,}579 < 10^6.
+\]
+We proceed by induction on $d \ge 7$. Write $d = k + 1$ with $k \ge 6$ and assume $\pi(10^{k+1}) < 10^k$.
+Every prime $p$ in the interval $(10^{k+1}, 10^{k+2}]$ satisfies $\log p \ge \log(10^{k+1})$, so by Chebyshev's elementary upper bound $\theta(x) = \sum_{p \le x} \log p \le x \log 4 = 2x \log 2$~\cite{Chebyshev1852},
+\[
+  \bigl(\pi(10^{k+2}) - \pi(10^{k+1})\bigr)\,(k+1)\log 10
+  \;\le\; \theta(10^{k+2})
+  \;\le\; 2 \cdot 10^{k+2}\log 2.
+\]
+Since $2^{33} = 8{,}589{,}934{,}592 < 10^{10}$, we have $33 \log 2 < 10 \log 10$, and therefore
+\[
+  33\bigl(\pi(10^{k+2}) - \pi(10^{k+1})\bigr)(k+1) \;<\; 20 \cdot 10^{k+2} \;=\; 2000 \cdot 10^k.
+\]
+Because $k \ge 6$ implies $33(k+1) \ge 231$, it follows that
+\[
+  \pi(10^{k+2}) - \pi(10^{k+1}) \;<\; \frac{2000}{231} \cdot 10^k \;<\; 9 \cdot 10^k.
+\]
+Adding the inductive hypothesis $\pi(10^{k+1}) < 10^k$ gives $\pi(10^{k+2}) < 10 \cdot 10^k = 10^{k+1}$, completing the induction.
+\end{proof}
+
+\begin{proposition}[Strict growth in the tail]\label{prop:tail}
+For every integer $n \ge 10^4$, $F(n) > n$.
+\end{proposition}
+
+\begin{proof}
+Let $d \ge 5$ be the number of decimal digits of $n$, so that $10^{d-1} \le n < 10^d$.
+By Lemma~\ref{lem:pi}, $\pi(10^d) < 10^{d-1} \le n$, which implies $p_n \ge 10^d$.
+Applying Lemma~\ref{lem:rev} yields $F(n) = \rev(p_n) \ge 10^d > n$.
+\end{proof}
+
+\section{Finite Escape Below $10^4$ and Proof of Theorem~\ref{thm:main}}\label{sec:finite}
+
+\begin{proposition}[Finite escape]\label{prop:finite}
+For every integer $x$ with $1 \le x < 10^4$, there exists $t \le 10$ such that $a_x(t) \ge 10^4$.
+\end{proposition}
+
+\begin{proof}
+The first $9{,}999$ primes $p_1 = 2 < p_2 = 3 < \dots < p_{9999} = 104{,}723$ are tabulated and verified exhaustively (checking that the table starts at $2$, every entry is prime and strictly increasing, and no composite gap contains an omitted prime).
+Iterating $F(n) = \rev(p_n)$ on $\{1, \dots, 9{,}999\}$ confirms that every $x \in [1, 10^4)$ reaches a value $\ge 10^4$ in at most $10$ steps.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Let $x \ge 1$.
+By Proposition~\ref{prop:finite}, there exists $t_0 \le 10$ such that $a_x(t_0) \ge 10^4$ (with $t_0 = 0$ if $x \ge 10^4$).
+By induction using Proposition~\ref{prop:tail}, $a_x(t+1) = F(a_x(t)) > a_x(t) \ge 10^4$ for all $t \ge t_0$.
+Hence $a_x$ is strictly increasing on $[t_0, \infty)$, which implies $a_x(t) \to +\infty$ and rules out ultimate periodicity.
+\end{proof}
+
+\section{Formalization and Independent Verification}\label{sec:verification}
+
+\subsection{Lean~4 formalization}
+
+The file \texttt{lean/A100475/Basic.lean} in~\cite{RepoA100475} (built with \texttt{leanprover/lean4:v4.36.0} and Mathlib) formalizes the Chebyshev + $10^4$ proof above with zero \texttt{sorry}, proving \texttt{A100475.answer} (the verbatim negation of \texttt{OeisA100475.conjecture}), \texttt{not\_ultimatelyPeriodic}, \texttt{eventually\_strictly\_increasing}, and \texttt{tendsto\_atTop}.
+It uses Mathlib's \texttt{Chebyshev.theta\_le\_log4\_mul\_x} for Lemma~\ref{lem:pi}.
+Beyond the standard Lean axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), \texttt{\#print axioms A100475.answer} depends on \texttt{native\_decide} for exactly five finite computations:
+\begin{itemize}
+  \item \texttt{count\_prime\_1e5}, \texttt{count\_prime\_1e6}, \texttt{count\_prime\_1e7}: exact verification of $\pi(10^5) < 10^4$, $\pi(10^6) < 10^5$, and $\pi(10^7) < 10^6$;
+  \item \texttt{tab\_check}: exactness of the table $p_1, \dots, p_{9999}$;
+  \item \texttt{esc\_all}: escape of all $1 \le x < 10^4$ within $10$ steps.
+\end{itemize}
+All remaining logic is kernel-checked against Mathlib.
+
+\subsection{Independent C++/Python verification via Rosser's bound}
+
+As an independent check outside Lean, the repository~\cite{RepoA100475} also provides a classical Rosser-bound proof and a $60{,}000$-row escape certificate (\texttt{certificate.tsv}, $p_{60000} = 746{,}773$, SHA-256 \texttt{9871bc6f20f6b3fb2e4f4e5a90fc2ae484fe9537f74f87e1781f68f42c92baa0}).
+By Rosser's inequality $p_n > n \ln n$ ($n \ge 1$)~\cite{Rosser1939} and $e^{10} < 3^{10} = 59{,}049 < 60{,}000$, every $n > 60{,}000$ satisfies $p_n > 10n$, hence $p_n$ has at least one more decimal digit than $n$ and $F(n) > n$.
+The scripts \texttt{verify\_certificate.py} (using an independent sieve and Kahn's topological sort, maximum exit rank~$10$) and \texttt{independent\_check.py} (executed via \texttt{make verify}) verify all $60{,}000$ rows independently of the Lean toolchain.
+
+\bibliographystyle{amsplain}
+\bibliography{refs}
+
+\end{document}

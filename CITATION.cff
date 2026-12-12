@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "Every Positive Orbit of the Prime-Reversal Map (OEIS A100475) Diverges"
+abstract: "Proof that every positive orbit of F(n) = rev_10(p_n) (OEIS A100475) is eventually strictly increasing and diverges to infinity, refuting OeisA100475.conjecture. Includes a Lean 4 formalization using Chebyshev's bound and a 10^4 escape verification (zero sorry, five native_decide lemmas) and an independent C++/Python verification using Rosser's bound and a 60,000-row certificate. Code is MIT-licensed; proof text is CC BY 4.0."
+type: software
+authors:
+  - family-names: "Liang"
+    given-names: "Wan Yiu David"
+version: "1.0"
+date-released: "2026-12-12"
+license: CC-BY-4.0
+repository-code: "https://github.com/davidlueng986-alt/oeis-a100475-proof"
+keywords:
+  - OEIS A100475
+  - prime numbers
+  - digit reversal
+  - Chebyshev bound
+  - Lean 4
